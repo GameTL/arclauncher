@@ -23,14 +23,38 @@ const apps = {
 const tick = Duration(seconds: 1);
 DateTime bangkok(DateTime time) => time.toUtc().add(const Duration(hours: 7));
 
+enum Appearance {
+  auto('Auto', Icons.brightness_auto_rounded),
+  light('Light', Icons.light_mode_rounded),
+  dark('Dark', Icons.dark_mode_rounded);
+
+  const Appearance(this.label, this.icon);
+  final String label;
+  final IconData icon;
+
+  static Appearance current(DateTime now, DateTime? until, bool daylight) {
+    if (until == null || !now.isBefore(until)) return auto;
+    return daylight ? dark : light;
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting();
-  runApp(MaterialApp(debugShowCheckedModeBanner: false, theme: ThemeData.dark(), home: const FamilyHome()));
+  final prefs = await SharedPreferences.getInstance();
+  final until = DateTime.tryParse(prefs.getString('overrideUntil') ?? '');
+  runApp(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData.dark(),
+      home: FamilyHome(overrideUntil: until),
+    ),
+  );
 }
 
 class FamilyHome extends StatefulWidget {
-  const FamilyHome({super.key});
+  const FamilyHome({super.key, this.overrideUntil});
+  final DateTime? overrideUntil;
   @override
   State<FamilyHome> createState() => _FamilyHomeState();
 }
@@ -39,6 +63,8 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
   final channel = FLauncherChannel();
   final clock = ClockService();
   final gear = FocusNode();
+  final modeButton = FocusNode();
+  late DateTime? overrideUntil = widget.overrideUntil;
   final nodes = List.generate(apps.length, (_) => FocusNode());
   late final banners = apps.keys.map(channel.getApplicationBanner).toList();
   final weather = Conditions();
@@ -94,20 +120,36 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
     FLauncherChannel.setHomePressedHandler(null);
     clock.dispose();
     gear.dispose();
+    modeButton.dispose();
     for (final node in nodes) {
       node.dispose();
     }
     super.dispose();
   }
 
+  Future<void> cycleMode() async {
+    final now = bangkok(clock.now);
+    final next = overrideUntil?.isAfter(now) == true ? null : weather.nextSwitch(now);
+    setState(() => overrideUntil = next);
+    final prefs = await SharedPreferences.getInstance();
+    if (next == null) {
+      await prefs.remove('overrideUntil');
+    } else {
+      await prefs.setString('overrideUntil', next.toIso8601String());
+    }
+  }
+
   KeyEventResult handle(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.arrowUp) {
-      gear.requestFocus();
+      if (!modeButton.hasFocus) gear.requestFocus();
     } else if (key == LogicalKeyboardKey.arrowDown) {
       nodes[selected].requestFocus();
-    } else if (!gear.hasFocus && (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight)) {
+    } else if ((gear.hasFocus || modeButton.hasFocus) &&
+        (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight)) {
+      (key == LogicalKeyboardKey.arrowLeft ? gear : modeButton).requestFocus();
+    } else if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight) {
       final delta = key == LogicalKeyboardKey.arrowRight ? 1 : -1;
       nodes[(selected + delta).clamp(0, 2)].requestFocus();
     } else if (key == LogicalKeyboardKey.enter ||
@@ -116,6 +158,8 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
       if (event is KeyDownEvent) {
         if (gear.hasFocus) {
           channel.openSettings();
+        } else if (modeButton.hasFocus) {
+          unawaited(cycleMode());
         } else {
           channel.launchApp(apps.keys.elementAt(selected));
         }
@@ -129,7 +173,11 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final now = bangkok(clock.now);
-    final day = weather.day(now);
+    final daylight = weather.day(now);
+    final mode = Appearance.current(now, overrideUntil, daylight);
+    final day = mode == Appearance.auto ? daylight : mode == Appearance.light;
+    final idle = day ? Colors.black38 : Colors.white.withValues(alpha: .13);
+    final modeInk = modeButton.hasFocus ? Colors.black : Colors.white;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (popped, result) {
@@ -146,13 +194,15 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
                 height: 1080,
                 child: Stack(
                   children: [
-                    const Positioned.fill(
+                    Positioned.fill(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Color(0xffeceff1), Color(0xff92a5af)],
+                            colors: day
+                                ? const [Color(0xffeceff1), Color(0xff92a5af)]
+                                : const [Color(0xff313843), Color(0xff0b0e14)],
                           ),
                         ),
                       ),
@@ -164,16 +214,50 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
                         focusNode: gear,
                         onFocusChange: (_) => setState(() {}),
                         child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: gear.hasFocus ? Colors.white : Colors.black38,
-                          ),
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: gear.hasFocus ? Colors.white : idle),
                           child: Padding(
                             padding: const EdgeInsets.all(18),
                             child: Icon(
                               Icons.settings_outlined,
                               size: 48,
                               color: gear.hasFocus ? Colors.black : Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 164,
+                      top: 46,
+                      child: Focus(
+                        focusNode: modeButton,
+                        onFocusChange: (_) => setState(() {}),
+                        child: Semantics(
+                          button: true,
+                          label: 'Appearance',
+                          value: mode.label,
+                          child: GestureDetector(
+                            onTap: cycleMode,
+                            child: Container(
+                              width: 190,
+                              height: 84,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(42),
+                                color: modeButton.hasFocus ? Colors.white : idle,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(mode.icon, size: 38, color: modeInk),
+                                  const SizedBox(width: 12),
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(mode.label, style: rounded(32, 750, color: modeInk)),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -191,12 +275,10 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
                                 : const [Color(0xff222222), Color(0xff0a0a0b)],
                           ),
                           const SizedBox(width: 60),
-                          panel(
-                            CustomPaint(size: const Size.square(400), painter: Dial(clock)),
-                            day
-                                ? const [Color(0xff493436), Color(0xff321a1b)]
-                                : const [Color(0xff2c0607), Color(0xff1c0001)],
-                          ),
+                          panel(CustomPaint(size: const Size.square(400), painter: Dial(clock)), const [
+                            Colors.black,
+                            Colors.black,
+                          ]),
                           const SizedBox(width: 60),
                           panel(
                             conditions(weather, now),
@@ -213,7 +295,7 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(62),
-                          color: const Color(0x55ffffff),
+                          color: day ? const Color(0x55ffffff) : const Color(0x20ffffff),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.all(40),
@@ -477,7 +559,7 @@ class Conditions {
   static const point = 'latitude=13.83&longitude=100.56&timezone=Asia%2FBangkok';
   static const sources = {
     'weather':
-        'https://api.open-meteo.com/v1/forecast?$point&current=temperature_2m,weather_code&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min&forecast_days=1',
+        'https://api.open-meteo.com/v1/forecast?$point&current=temperature_2m,weather_code&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min&forecast_days=2',
     'air': 'https://air-quality-api.open-meteo.com/v1/air-quality?$point&current=us_aqi,pm2_5',
   };
   final Map<String, Map<String, dynamic>> data = {};
@@ -492,16 +574,25 @@ class Conditions {
     return (readings[index] as num).round();
   }
 
-  bool day(DateTime now) {
-    final daily = data['weather']?['daily'];
-    if (daily != null) {
-      final rise = DateTime.tryParse('${daily['sunrise']?[0]}Z');
-      final set = DateTime.tryParse('${daily['sunset']?[0]}Z');
-      if (rise != null && set != null && rise.difference(now).inHours.abs() < 24 && rise.day == now.day) {
-        return !now.isBefore(rise) && now.isBefore(set);
+  DateTime boundary(DateTime date, String event, int fallbackHour) {
+    final times = data['weather']?['daily']?[event];
+    if (times is List) {
+      for (final value in times) {
+        final time = DateTime.tryParse('${value}Z');
+        if (time != null && DateUtils.isSameDay(date, time)) return time;
       }
     }
-    return now.hour >= 6 && now.hour < 18;
+    return DateTime.utc(date.year, date.month, date.day, fallbackHour);
+  }
+
+  bool day(DateTime now) => !now.isBefore(boundary(now, 'sunrise', 6)) && now.isBefore(boundary(now, 'sunset', 18));
+
+  DateTime nextSwitch(DateTime now) {
+    final rise = boundary(now, 'sunrise', 6);
+    if (now.isBefore(rise)) return rise;
+    final set = boundary(now, 'sunset', 18);
+    if (now.isBefore(set)) return set;
+    return boundary(now.add(const Duration(days: 1)), 'sunrise', 6);
   }
 
   Map<String, dynamic>? current(String key, DateTime now) {

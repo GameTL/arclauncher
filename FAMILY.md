@@ -22,10 +22,19 @@ The package is `com.omeda.arc.family`. Run the family flavor with the specified
 entry point. Select the system gear with Up, return to the dock with Down,
 and move between apps with Left and Right. Back returns focus to the first tile.
 
+## Appearance
+
+Press Up in the dock, Right from the gear and OK to temporarily invert
+the current appearance. Press OK again to resume Auto immediately. Down
+returns to the previous app. The override expires at the next Bangkok
+sunrise or sunset, including when the launcher is reopened later.
+Light uses a silver-to-blue-gray
+gradient and Dark uses charcoal. Both keep a pure black clock surround.
+Changing the appearance leaves the actual time and weather icon alone.
+
 ## Data and credits
 
-The Home background is a vertical silver-to-blue-gray gradient. The clock,
-calendar and weather panels adapt to daylight independently. The Sunday-first
+The Sunday-first
 calendar dims weekends and circles today. The clock includes the 24-hour time.
 The weather panel uses Bangkok-local daily high and low temperatures in °C
 and hides the previous day’s range after midnight.

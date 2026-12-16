@@ -7,6 +7,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting());
+  test('override ends exactly at the next local sunrise or sunset', () {
+    final info = Conditions();
+    info.data['weather'] = {
+      'daily': {
+        'sunrise': ['2026-12-31T06:37', '2027-01-01T06:38'],
+        'sunset': ['2026-12-31T18:03', '2027-01-01T18:04'],
+      },
+    };
+    for (final (now, end, mode) in [
+      (DateTime.utc(2026, 12, 31, 5), DateTime.utc(2026, 12, 31, 6, 37), Appearance.light),
+      (DateTime.utc(2026, 12, 31, 12), DateTime.utc(2026, 12, 31, 18, 3), Appearance.dark),
+      (DateTime.utc(2026, 12, 31, 23), DateTime.utc(2027, 1, 1, 6, 38), Appearance.light),
+    ]) {
+      expect(info.nextSwitch(now), end);
+      expect(Appearance.current(now, null, info.day(now)), Appearance.auto);
+      expect(Appearance.current(now, end, info.day(now)), mode);
+      expect(Appearance.current(end, end, info.day(end)), Appearance.auto);
+    }
+    expect(Conditions().nextSwitch(DateTime.utc(2026, 12, 31, 23)), DateTime.utc(2027, 1, 1, 6));
+  });
   test('Bangkok day rolls over at 17:00 UTC and uses local sunrise', () {
     final now = bangkok(DateTime.utc(2026, 12, 31, 17));
     expect(now, DateTime.utc(2027, 1, 1));
@@ -112,6 +132,18 @@ void main() {
     await press(LogicalKeyboardKey.arrowUp);
     await press(LogicalKeyboardKey.select);
     expect(actions, [...apps.keys, 'openSettings']);
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(find.text('Auto'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    await press(LogicalKeyboardKey.select);
+    expect(find.text('Auto'), findsNothing);
+    expect(prefs.getString('overrideUntil'), isNotNull);
+    await press(LogicalKeyboardKey.select);
+    expect(find.text('Auto'), findsOneWidget);
+    expect(prefs.getString('overrideUntil'), isNull);
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.select);
+    expect(actions.last, apps.keys.last);
     await tester.pumpWidget(const SizedBox());
   });
 }
