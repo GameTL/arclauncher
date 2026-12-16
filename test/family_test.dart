@@ -32,6 +32,48 @@ void main() {
     expect(info.current('air', DateTime.utc(2026, 12, 17, 4)), isNull);
   });
 
+  testWidgets('daily range follows Bangkok dates and keeps air readings visible', (tester) async {
+    final info = Conditions();
+    final now = bangkok(DateTime.utc(2026, 12, 16, 19));
+    info.data['weather'] = {
+      'current': {'time': '2026-12-17T02:00', 'temperature_2m': 27.8, 'weather_code': 2},
+      'daily': {
+        'time': ['2026-12-17'],
+        'temperature_2m_max': [33.9],
+        'temperature_2m_min': [26.3],
+      },
+    };
+    info.data['air'] = {
+      'current': {'time': '2026-12-17T02:00', 'us_aqi': 98, 'pm2_5': 22.9},
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(child: SizedBox.square(dimension: 396, child: conditions(info, now))),
+      ),
+    );
+    for (final label in ['28°', 'Partly Cloudy', 'H:34° L:26°', 'AQI 98', 'PM2.5  22.9 µg/m³']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(info.extreme('temperature_2m_max', bangkok(DateTime.utc(2026, 12, 17, 17))), isNull);
+    expect(info.extreme('missing', now), isNull);
+  });
+
+  testWidgets('six-week calendar includes the last Sunday and highlights today', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(child: SizedBox.square(dimension: 396, child: calendar(DateTime.utc(2026, 5, 31), false))),
+      ),
+    );
+    expect(find.text('MAY'), findsOneWidget);
+    for (int i = 1; i <= 31; i++) {
+      expect(find.text('$i'), findsOneWidget);
+    }
+    final selected = tester.widget<Container>(
+      find.ancestor(of: find.text('31'), matching: find.byType(Container)).first,
+    );
+    expect((selected.decoration as BoxDecoration).color, const Color(0xffff4149));
+  });
+
   testWidgets('three tile order, gear and remote controls', (tester) async {
     SharedPreferences.setMockInitialValues({});
     const bridge = MethodChannel('me.efesser.flauncher/method');

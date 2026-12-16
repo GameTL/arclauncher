@@ -2,7 +2,7 @@
 
 An alternative entry point for Arc Launcher with one row of three Android TV apps.
 It uses Arc's native application banners, launch and system settings channel, and
-minute-aligned clock service. The regular Play and GitHub flavors retain their
+boundary-aligned clock service. Only the clock repaints each second. The regular Play and GitHub flavors retain their
 normal interface. This flavor does not initialize Watch Next, the updater,
 network-usage reporting, video wallpapers or online recommendations.
 
@@ -25,7 +25,13 @@ and move between apps with Left and Right. Back returns focus to the first tile.
 ## Data and credits
 
 The Home background is a vertical silver-to-blue-gray gradient. The clock,
-calendar and weather panels adapt to daylight independently.
+calendar and weather panels adapt to daylight independently. The Sunday-first
+calendar dims weekends and circles today. The clock includes the 24-hour time.
+The weather panel uses Bangkok-local daily high and low temperatures in °C
+and hides the previous day’s range after midnight.
+
+The rounded typeface is [Nunito](https://github.com/googlefonts/nunito),
+bundled with its [SIL Open Font License](fonts/OFL.txt).
 
 Weather and sunrise times come from [Open-Meteo](https://open-meteo.com/).
 [Air quality estimates](https://open-meteo.com/en/docs/air-quality-api)

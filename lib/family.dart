@@ -20,7 +20,7 @@ const apps = {
   'com.google.android.youtube.tv': 'YouTube',
   'com.netflix.ninja': 'Netflix',
 };
-const minute = Duration(minutes: 1);
+const tick = Duration(seconds: 1);
 DateTime bangkok(DateTime time) => time.toUtc().add(const Duration(hours: 7));
 
 Future<void> main() async {
@@ -44,6 +44,7 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
   final weather = Conditions();
   int selected = 0;
   bool visible = false;
+  int? lastMinute;
 
   @override
   void initState() {
@@ -58,12 +59,16 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
   void resume() {
     if (visible) return;
     visible = true;
-    clock.subscribe(minute);
+    lastMinute = null;
+    clock.subscribe(tick);
     clock.refresh();
   }
 
   void refresh() {
     if (!visible) return;
+    final minute = clock.now.millisecondsSinceEpoch ~/ 60000;
+    if (minute == lastMinute) return;
+    lastMinute = minute;
     unawaited(
       weather.refresh(clock.now).then((changed) {
         if (mounted && changed) setState(() {});
@@ -78,7 +83,7 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
       resume();
     } else if (visible) {
       visible = false;
-      clock.unsubscribe(minute);
+      clock.unsubscribe(tick);
     }
   }
 
@@ -179,15 +184,26 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
                       top: 165,
                       child: Row(
                         children: [
-                          glass(
-                            day,
-                            CustomPaint(size: const Size.square(400), painter: Dial(now)),
-                            dark: !day,
+                          panel(
+                            calendar(now, day),
+                            day
+                                ? const [Color(0xffffffff), Color(0xfff7f8fb)]
+                                : const [Color(0xff222222), Color(0xff0a0a0b)],
                           ),
                           const SizedBox(width: 60),
-                          glass(day, conditions(weather, now), weather: true),
+                          panel(
+                            CustomPaint(size: const Size.square(400), painter: Dial(clock)),
+                            day
+                                ? const [Color(0xff493436), Color(0xff321a1b)]
+                                : const [Color(0xff2c0607), Color(0xff1c0001)],
+                          ),
                           const SizedBox(width: 60),
-                          glass(day, calendar(now, day), dark: !day),
+                          panel(
+                            conditions(weather, now),
+                            day
+                                ? const [Color(0xff266798), Color(0xff4784b8)]
+                                : const [Color(0xff202236), Color(0xff394461)],
+                          ),
                         ],
                       ),
                     ),
@@ -279,65 +295,61 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
   }
 }
 
-Widget glass(bool day, Widget body, {bool dark = false, bool weather = false}) {
-  final tone = weather
-      ? (day ? const Color(0xcf2773b3) : const Color(0xcc192b51))
-      : dark
-      ? const Color(0xd0212127)
-      : const Color(0xeaffffff);
-  return RepaintBoundary(
-    child: Container(
-      width: 400,
-      height: 400,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(78),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(Colors.white.withValues(alpha: weather ? .14 : .04), tone),
-            tone,
-          ],
-        ),
-      ),
-      child: body,
+TextStyle rounded(double size, int weight, {Color color = Colors.white, double spacing = 0}) => TextStyle(
+  fontFamily: 'Nunito',
+  fontSize: size,
+  fontVariations: [ui.FontVariation.weight(weight.toDouble())],
+  color: color,
+  height: 1.0,
+  letterSpacing: spacing,
+);
+
+Widget panel(Widget child, List<Color> colors) => RepaintBoundary(
+  child: Container(
+    width: 400,
+    height: 400,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(76),
+      border: Border.all(color: const Color(0x28ffffff), width: 2, strokeAlign: BorderSide.strokeAlignInside),
+      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors),
     ),
-  );
-}
+    child: child,
+  ),
+);
 
 Widget calendar(DateTime now, bool day) {
-  final ink = day ? Colors.black : Colors.white;
-  const red = Color(0xffff453a);
+  const red = Color(0xffff4149);
+  final ink = day ? const Color(0xff161618) : const Color(0xffdedee0);
+  final weekend = day ? const Color(0xff68686c) : const Color(0xff96969a);
   final offset = DateTime.utc(now.year, now.month).weekday % 7;
   final last = DateTime.utc(now.year, now.month + 1, 0).day;
   final rows = math.max(5, (last + offset + 6) ~/ 7);
+  Color columnColor(int column) => column == 0 || column == 6 ? weekend : ink;
   return Padding(
-    padding: const EdgeInsets.fromLTRB(28, 25, 28, 24),
+    padding: const EdgeInsets.fromLTRB(29, 50, 29, 33),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 10),
+          padding: const EdgeInsets.only(left: 13),
           child: Text(
-            DateFormat('MMMM', 'en').format(now),
-            style: const TextStyle(color: red, fontWeight: FontWeight.w600, fontSize: 37, letterSpacing: -1),
+            DateFormat('MMMM', 'en').format(now).toUpperCase(),
+            style: rounded(25, 850, color: day ? const Color(0xffdc222d) : const Color(0xffff333e), spacing: .1),
           ),
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            for (final label in 'SMTWTFS'.split(''))
-              Expanded(
-                child: Center(
-                  child: Text(
-                    label,
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: ink.withValues(alpha: .62)),
+        const SizedBox(height: 12),
+        Expanded(
+          child: Row(
+            children: [
+              for (int i = 0; i < 7; i++)
+                Expanded(
+                  child: Center(
+                    child: Text('SMTWTFS'[i], style: rounded(25, 850, color: columnColor(i))),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: 5),
         for (int r = 0; r < rows; r++)
           Expanded(
             child: Row(
@@ -357,15 +369,7 @@ Widget calendar(DateTime now, bool day) {
                             decoration: BoxDecoration(shape: BoxShape.circle, color: today ? red : null),
                             child: Text(
                               '$n',
-                              style: TextStyle(
-                                color: today
-                                    ? Colors.white
-                                    : i == 0
-                                    ? red
-                                    : ink,
-                                fontSize: 27,
-                                fontWeight: FontWeight.w500,
-                              ),
+                              style: rounded(25, 850, color: today ? Colors.white : columnColor(i), spacing: -.65),
                             ),
                           ),
                         );
@@ -381,62 +385,88 @@ Widget calendar(DateTime now, bool day) {
 }
 
 class Dial extends CustomPainter {
-  final DateTime time;
-  Dial(this.time);
+  final ClockService clock;
+  Dial(this.clock) : super(repaint: clock);
+
   @override
-  bool shouldRepaint(Dial old) => old.time.minute != time.minute || old.time.hour != time.hour;
+  bool shouldRepaint(Dial old) => old.clock != clock;
+
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.translate(200, 200);
+    final time = bangkok(clock.now);
+    canvas.translate(size.width / 2, size.height / 2);
     final p = Paint()..strokeCap = StrokeCap.round;
-    const ink = Color(0xff141416);
-    canvas.drawCircle(Offset.zero, 177, p..color = const Color(0xfffffefd));
-    void label(String s, Offset center, double font, Color color, FontWeight weight) {
+    const ink = Color(0xff1d1d1f), orange = Color(0xffff9100);
+    canvas.drawCircle(Offset.zero, 172, p..color = Colors.white);
+
+    void label(String s, Offset center, TextStyle style) {
       final t = TextPainter(
-        text: TextSpan(
-          text: s,
-          style: TextStyle(color: color, fontSize: font, fontWeight: weight, letterSpacing: -.7),
-        ),
+        text: TextSpan(text: s, style: style),
         textDirection: ui.TextDirection.ltr,
       )..layout();
       t.paint(canvas, center - Offset(t.width / 2, t.height / 2));
+      t.dispose();
     }
 
     Offset point(double minutes, double len) => Offset.fromDirection(minutes * math.pi / 30 - math.pi / 2, len);
     for (int i = 0; i < 60; i++) {
       final bold = i % 5 == 0;
       canvas.drawLine(
-        point(i.toDouble(), bold ? 153 : 159),
-        point(i.toDouble(), 166),
+        point(i.toDouble(), 153),
+        point(i.toDouble(), 163),
         p
-          ..color = bold ? ink : Colors.black38
-          ..strokeWidth = bold ? 3.5 : 1.8,
+          ..color = bold ? ink : const Color(0xffafafb1)
+          ..strokeWidth = 3.6,
       );
-      if (bold) label(i == 0 ? '12' : '${i ~/ 5}', point(i.toDouble(), 133), 30, ink, FontWeight.w500);
+      if (bold) label(i == 0 ? '12' : '${i ~/ 5}', point(i.toDouble(), 125), rounded(39, 750, color: ink, spacing: -2));
     }
-    final hour = point((time.hour % 12) * 5 + time.minute / 12, 79);
-    final minute = point(time.minute.toDouble(), 111);
+    final hour = point((time.hour % 12) * 5 + time.minute / 12, 91);
+    final minute = point(time.minute + time.second / 60, 156);
+    void drawHand(Offset end) {
+      canvas.drawLine(
+        Offset.zero,
+        end,
+        p
+          ..color = ink
+          ..strokeWidth = 5,
+      );
+      canvas.drawLine(end * (25 / end.distance), end, p..strokeWidth = 12);
+    }
+
+    drawHand(hour);
+    drawHand(minute);
+    canvas.drawCircle(Offset.zero, 10, p);
+    final second = point(time.second.toDouble(), 161);
     canvas.drawLine(
-      -hour * .11,
-      hour,
+      -second * .17,
+      second,
       p
-        ..color = ink
-        ..strokeWidth = 10,
+        ..strokeWidth = 2.4
+        ..color = orange,
     );
-    canvas.drawLine(-minute * .09, minute, p..strokeWidth = 6);
-    canvas.drawCircle(Offset.zero, 7, p..color = const Color(0xffff8b16));
-    // Keep the 24-hour readout away from both hands, including at 12:30.
-    for (final pos in const [Offset(0, 73), Offset(0, -73), Offset(67, 0), Offset(-67, 0)]) {
-      final area = Rect.fromCenter(center: pos, width: 100, height: 50);
+    canvas.drawCircle(Offset.zero, 5.5, p);
+    canvas.drawCircle(Offset.zero, 2.5, p..color = Colors.white);
+
+    // Keep the 24-hour inset legible without chasing the second hand.
+    for (final pos in const [Offset(0, 70), Offset(0, -70), Offset(62, 0), Offset(-62, 0)]) {
+      final area = Rect.fromCenter(center: pos, width: 86, height: 43);
       bool clear(Offset hand) {
-        for (int i = 1; i <= 112; i++) {
-          if (area.contains(hand * (i / 112))) return false;
+        for (int i = 1; i <= 156; i++) {
+          if (area.contains(hand * (i / 156))) return false;
         }
         return true;
       }
 
       if (clear(hour) && clear(minute)) {
-        label(DateFormat('HH:mm').format(time), pos, 26, const Color(0xff47474c), FontWeight.w600);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromCenter(center: pos, width: 69, height: 27), const Radius.circular(6)),
+          p..color = Colors.white,
+        );
+        label(
+          DateFormat('HH:mm', 'en').format(time),
+          pos,
+          rounded(24, 750, color: const Color(0xff48484a), spacing: -.6),
+        );
         break;
       }
     }
@@ -447,11 +477,21 @@ class Conditions {
   static const point = 'latitude=13.83&longitude=100.56&timezone=Asia%2FBangkok';
   static const sources = {
     'weather':
-        'https://api.open-meteo.com/v1/forecast?$point&current=temperature_2m,weather_code&daily=sunrise,sunset&forecast_days=1',
+        'https://api.open-meteo.com/v1/forecast?$point&current=temperature_2m,weather_code&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min&forecast_days=1',
     'air': 'https://air-quality-api.open-meteo.com/v1/air-quality?$point&current=us_aqi,pm2_5',
   };
   final Map<String, Map<String, dynamic>> data = {};
   DateTime? retry;
+  int? extreme(String field, DateTime now) {
+    final daily = data['weather']?['daily'];
+    final dates = daily?['time'];
+    final readings = daily?[field];
+    if (dates is! List || readings is! List) return null;
+    final index = dates.indexOf(DateFormat('yyyy-MM-dd', 'en').format(now));
+    if (index < 0 || index >= readings.length || readings[index] is! num) return null;
+    return (readings[index] as num).round();
+  }
+
   bool day(DateTime now) {
     final daily = data['weather']?['daily'];
     if (daily != null) {
@@ -525,8 +565,8 @@ Widget conditions(Conditions weather, DateTime now) {
   final description = switch (code) {
     null => 'Unavailable',
     0 => 'Clear',
-    1 => 'Mostly clear',
-    2 => 'Partly cloudy',
+    1 => 'Mostly Clear',
+    2 => 'Partly Cloudy',
     3 => 'Overcast',
     45 || 48 => 'Fog',
     >= 95 => 'Thunderstorms',
@@ -542,51 +582,52 @@ Widget conditions(Conditions weather, DateTime now) {
     <= 300 => Colors.purpleAccent,
     _ => const Color(0xffaf2458),
   };
+  final high = weather.extreme('temperature_2m_max', now);
+  final low = weather.extreme('temperature_2m_min', now);
+  String degrees(int? value) => value == null ? '—' : '$value°';
   return Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 28),
-    child: DefaultTextStyle(
-      style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w500),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Chatuchak', style: TextStyle(fontSize: 36, letterSpacing: -1)),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    padding: const EdgeInsets.fromLTRB(41, 35, 31, 29),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text('Chatuchak', style: rounded(38, 800, spacing: -1.4)),
+        ),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(degrees(temp), style: rounded(102, 400, spacing: -5.5)),
+        ),
+        const Spacer(),
+        Icon(icon, size: 43, color: code == 0 && day ? const Color(0xffffdb62) : Colors.white),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(description, style: rounded(33, 750, spacing: -.9)),
+        ),
+        const SizedBox(height: 7),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text('H:${degrees(high)} L:${degrees(low)}', style: rounded(32, 750, spacing: -.6)),
+        ),
+        const SizedBox(height: 15),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
             children: [
-              Text(
-                temp == null ? '—' : '$temp°',
-                style: const TextStyle(fontWeight: FontWeight.w300, fontSize: 106, height: 1.1, letterSpacing: -5),
-              ),
-              Icon(icon, size: 84, color: code == 0 ? const Color(0xffffd65a) : Colors.white),
-            ],
-          ),
-          Text(description, style: const TextStyle(fontSize: 28)),
-          const Spacer(),
-          const Divider(color: Colors.white30),
-          Row(
-            children: [
-              const Text('US AQI'),
-              const Spacer(),
               Container(
-                width: 18,
-                height: 18,
+                width: 14,
+                height: 14,
                 decoration: BoxDecoration(color: airColor, shape: BoxShape.circle),
               ),
-              const SizedBox(width: 14),
-              Text('${aqi ?? "—"}'),
+              const SizedBox(width: 8),
+              Text('AQI ${aqi ?? "—"}', style: rounded(24, 750)),
+              const SizedBox(width: 16),
+              Text('PM2.5  ${pm?.toStringAsFixed(1) ?? "—"} µg/m³', style: rounded(23, 700, spacing: -.35)),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const Text('PM2.5'),
-              const Spacer(),
-              Text(pm?.toStringAsFixed(1) ?? '—'),
-              const Text(' µg/m³', style: TextStyle(fontSize: 22, color: Colors.white70)),
-            ],
-          ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 }

@@ -54,6 +54,11 @@ flutter_icons:
 flutter:
   generate: true
   uses-material-design: true
+  fonts:
+    - family: Nunito
+      fonts:
+        - asset: fonts/Nunito.ttf
   assets:
     - assets/
+    - fonts/OFL.txt
     - lib/l10n/
