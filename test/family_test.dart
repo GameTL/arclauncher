@@ -48,6 +48,20 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Direction changes must not replace the image subtree, even for one frame.
+    final banners = find.byType(FutureBuilder<Uint8List>);
+    final mounted = banners.evaluate().toList();
+    expect(mounted, hasLength(3));
+    for (final key in [
+      LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.arrowLeft,
+    ]) {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      expect(banners.evaluate().toList(), orderedEquals(mounted));
+    }
     for (final app in apps.values) {
       expect(find.text(app), findsOneWidget);
       await press(LogicalKeyboardKey.select);

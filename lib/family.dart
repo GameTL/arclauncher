@@ -220,55 +220,58 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
   }
 
   Widget tile(int i) {
-    final active = nodes[i].hasFocus;
+    final node = nodes[i];
     return Focus(
-      focusNode: nodes[i],
+      focusNode: node,
       autofocus: i == 0,
       onFocusChange: (focused) {
-        if (focused) setState(() => selected = i);
+        if (focused) selected = i;
       },
-      child: AnimatedScale(
-        scale: active ? 1.045 : 1.0,
-        duration: const Duration(milliseconds: 135),
-        curve: Curves.easeOutCubic,
-        child: SizedBox(
-          width: 400,
-          height: 225,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              if (active)
-                Positioned.fill(
-                  left: -11,
-                  top: -11,
-                  right: -11,
-                  bottom: -11,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(36),
-                      border: Border.all(color: Colors.white, width: 6),
-                      boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 20)],
+      child: ListenableBuilder(
+        listenable: node,
+        child: RepaintBoundary(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(25),
+            child: FutureBuilder<Uint8List>(
+              future: banners[i],
+              builder: (context, snapshot) {
+                final bytes = snapshot.data;
+                if (bytes != null && bytes.isNotEmpty) {
+                  return Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true);
+                }
+                return ColoredBox(
+                  color: const Color(0xff15151a),
+                  child: Center(child: Text(apps.values.elementAt(i), style: const TextStyle(fontSize: 44))),
+                );
+              },
+            ),
+          ),
+        ),
+        builder: (context, banner) => Transform.scale(
+          scale: node.hasFocus ? 1.035 : 1,
+          child: SizedBox(
+            width: 400,
+            height: 225,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Keep the banner first. Only the outline enters or leaves the tree.
+                Positioned.fill(child: banner!),
+                if (node.hasFocus)
+                  Positioned.fill(
+                    left: -11,
+                    top: -11,
+                    right: -11,
+                    bottom: -11,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(36),
+                        border: Border.all(color: Colors.white, width: 6),
+                      ),
                     ),
                   ),
-                ),
-              Positioned.fill(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(25),
-                  child: FutureBuilder<Uint8List>(
-                    future: banners[i],
-                    builder: (context, snapshot) {
-                      final bytes = snapshot.data;
-                      if (bytes != null && bytes.isNotEmpty)
-                        return Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true);
-                      return ColoredBox(
-                        color: const Color(0xff15151a),
-                        child: Center(child: Text(apps.values.elementAt(i), style: const TextStyle(fontSize: 44))),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
