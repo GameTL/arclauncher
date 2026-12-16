@@ -50,6 +50,10 @@ android {
     flavorDimensions += "store"
 
     productFlavors {
+        family {
+            dimension "store"
+            applicationIdSuffix ".family"
+        }
         play {
             dimension "store"
         }
