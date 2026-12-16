@@ -24,10 +24,8 @@ and move between apps with Left and Right. Back returns focus to the first tile.
 
 ## Data and credits
 
-The wallpaper is [Chatuchak Weekend Market Soi](https://commons.wikimedia.org/wiki/File:Chatuchak_Weekend_Market_Soi.jpg)
-by [JJ Harrison](https://www.jjharrison.com.au/). The cropped, softened and
-color-adjusted image in this fork is also licensed under
-[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+The Home background is a vertical silver-to-blue-gray gradient. The clock,
+calendar and weather panels adapt to daylight independently.
 
 Weather and sunrise times come from [Open-Meteo](https://open-meteo.com/).
 [Air quality estimates](https://open-meteo.com/en/docs/air-quality-api)

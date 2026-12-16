@@ -141,8 +141,17 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
                 height: 1080,
                 child: Stack(
                   children: [
-                    Positioned.fill(child: Image.asset('assets/market.jpg', fit: BoxFit.cover)),
-                    Positioned.fill(child: ColoredBox(color: day ? const Color(0x36050c16) : const Color(0x89040a19))),
+                    const Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xffeceff1), Color(0xff92a5af)],
+                          ),
+                        ),
+                      ),
+                    ),
                     Positioned(
                       left: 62,
                       top: 46,
@@ -185,20 +194,17 @@ class _FamilyHomeState extends State<FamilyHome> with WidgetsBindingObserver {
                     Positioned(
                       left: 280,
                       top: 700,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(62),
-                        child: BackdropFilter(
-                          filter: ui.ImageFilter.blur(sigmaX: 26, sigmaY: 26),
-                          child: ColoredBox(
-                            color: day ? const Color(0x56ffffff) : const Color(0x50c6ccdc),
-                            child: Padding(
-                              padding: const EdgeInsets.all(40),
-                              child: Row(
-                                children: [
-                                  for (int i = 0; i < 3; i++) ...[if (i > 0) const SizedBox(width: 40), tile(i)],
-                                ],
-                              ),
-                            ),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(62),
+                          color: const Color(0x55ffffff),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(40),
+                          child: Row(
+                            children: [
+                              for (int i = 0; i < 3; i++) ...[if (i > 0) const SizedBox(width: 40), tile(i)],
+                            ],
                           ),
                         ),
                       ),
@@ -277,26 +283,21 @@ Widget glass(bool day, Widget body, {bool dark = false, bool weather = false}) {
       ? const Color(0xd0212127)
       : const Color(0xeaffffff);
   return RepaintBoundary(
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(78),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 25, sigmaY: 25),
-        child: Container(
-          width: 400,
-          height: 400,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.alphaBlend(Colors.white.withValues(alpha: weather ? .14 : .04), tone),
-                tone,
-              ],
-            ),
-          ),
-          child: body,
+    child: Container(
+      width: 400,
+      height: 400,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(78),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(Colors.white.withValues(alpha: weather ? .14 : .04), tone),
+            tone,
+          ],
         ),
       ),
+      child: body,
     ),
   );
 }
